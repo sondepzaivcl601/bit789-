@@ -1,0 +1,12 @@
+{
+  "name": "bit789-api",
+  "version": "1.0.0",
+  "description": "API Bit789: latest, 20 history, health",
+  "main": "bit789.js",
+  "scripts": {
+    "start": "node bit789.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}
