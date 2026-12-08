@@ -18,11 +18,10 @@ function pick(obj, keys) {
 function toSession(item) {
   if (!item || typeof item !== 'object') return null;
 
-  // Xu ly dices neu co
   let x1 = pick(item, ['xuc_xac_1', 'xuc_xac1', 'dice1', 'xx1', 'd1']);
   let x2 = pick(item, ['xuc_xac_2', 'xuc_xac2', 'dice2', 'xx2', 'd2']);
   let x3 = pick(item, ['xuc_xac_3', 'xuc_xac3', 'dice3', 'xx3', 'd3']);
-  if ((x1 === null || x3 === null)) {
+  if (x1 === null || x3 === null) {
     const ds = pick(item, ['dices', 'dice', 'xuc_xac']);
     if (Array.isArray(ds) && ds.length >= 3) {
       if (x1 === null) x1 = ds[0];
@@ -34,7 +33,7 @@ function toSession(item) {
   const tong = pick(item, ['tong', 'total', 'sum', 'point', 'dice_sum']);
   const phien = pick(item, ['phien', 'id', 'session', 'session_id', 'game_id']);
   const ketQua = pick(item, ['ket_qua', 'result', 'ketQua', 'resultTruyenThong']);
-  const updateAt = pick(item, ['update_at', 'created_at', 'CreatedDate', 'time']);
+  const updateAt = pick(item, ['update_at', 'created_at', 'CreatedDate', 'time', 'thoi_gian']);
 
   return {
     phien,
@@ -47,13 +46,18 @@ function toSession(item) {
   };
 }
 
+// Tim list sau: mang thuần, hoac data/list/history/items/result/results, hoac data.*
 function extractSessions(json) {
   if (Array.isArray(json)) return json.map(toSession).filter(Boolean);
   if (json && typeof json === 'object') {
     for (const key of ['data', 'list', 'history', 'items', 'result', 'results']) {
       if (Array.isArray(json[key])) return json[key].map(toSession).filter(Boolean);
     }
-    // object don
+    if (json.data && typeof json.data === 'object') {
+      for (const key of ['list', 'history', 'items', 'result', 'results']) {
+        if (Array.isArray(json.data[key])) return json.data[key].map(toSession).filter(Boolean);
+      }
+    }
     if (json.phien != null || json.id != null) {
       const s = toSession(json);
       return s ? [s] : [];
@@ -78,10 +82,19 @@ async function refresh() {
     const sessions = await fetchData();
     lastError = null;
 
-    for (const s of sessions) {
-      if (s.phien == null) continue;
-      if (!cache.latest || s.phien !== cache.latest.phien) {
-        // tranh trung
+    // Neu API tra ve nhieu phien -> thay toan bo history (moi nhat truoc)
+    if (sessions.length > 1) {
+      // sap xep giam dan theo phien neu phien la so
+      const sorted = sessions.slice().sort((a, b) => {
+        const na = Number(a.phien), nb = Number(b.phien);
+        if (!isNaN(na) && !isNaN(nb)) return nb - na;
+        return 0;
+      });
+      cache.history = sorted.slice(0, HISTORY_LIMIT);
+    } else {
+      // Chi 1 phien -> tich luy
+      for (const s of sessions) {
+        if (s.phien == null) continue;
         if (!cache.history.some((x) => x.phien === s.phien)) {
           cache.history.unshift(s);
           if (cache.history.length > HISTORY_LIMIT) {
